@@ -153,7 +153,7 @@ per-taxon dispersion. EDEN-P is chosen only when lambda is above 0.30 and
 p is below 0.05. Otherwise plain EDEN is used. You can force either model
 with `model = "EDEN"` or `model = "EDEN-P"`.
 
-## Adjusting the batch size
+## Adjusting the batch size 
 
 Training uses mini-batches of 32 samples by default, which suits the small
 sample sizes typical of eDNA studies. Most users never need to change this.
