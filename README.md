@@ -81,7 +81,8 @@ Then restart R. macOS and Linux users are not affected.
 ## Usage
 
 EDEN accepts several input formats. All of them return the same kind of
-result.
+result, and all of them accept the same optional arguments (such as `model`
+and `batch`).
 
 From QIIME2 artifacts:
 
@@ -101,7 +102,7 @@ res   # prints a summary: model used, Pagel lambda, and the outputs
 From a phyloseq object:
 
 ```r
-res <- eden_from_phyloseq(ps, model = "auto")   # "auto", "EDEN", or "EDEN-P"
+res <- eden_from_phyloseq(ps)
 ```
 
 From a plain count table (CSV or TSV) or a matrix:
@@ -109,6 +110,38 @@ From a plain count table (CSV or TSV) or a matrix:
 ```r
 res <- eden_from_table("counts.csv", tree = "tree.nwk", metadata = "meta.csv")
 res <- eden_from_matrix(count_matrix, tree = phylo_object)
+```
+
+### Optional arguments
+
+These work on every input function above. You can use them alone or together.
+
+**`model`** chooses the model. The default is `"auto"`, which lets EDEN
+decide (see Model selection below). You can force a choice instead:
+
+```r
+res <- eden_from_phyloseq(ps, model = "auto")     # default: EDEN decides
+res <- eden_from_phyloseq(ps, model = "EDEN")     # force base model
+res <- eden_from_phyloseq(ps, model = "EDEN-P")   # force phylogenetic model
+```
+
+**`batch`** sets the training mini-batch size. The default is 32, which
+suits the small sample sizes typical of eDNA studies, and most users never
+need to change it. Set a smaller value only if you have a very large dataset
+or limited memory:
+
+```r
+res <- eden_from_phyloseq(ps, batch = 16)
+res <- eden_normalize(table_qza = "table.qza", batch = 16)
+```
+
+The batch size is capped at the number of samples automatically, so setting
+it larger than your dataset does no harm.
+
+You can combine arguments freely:
+
+```r
+res <- eden_from_phyloseq(ps, model = "EDEN-P", batch = 16)
 ```
 
 ## Outputs: you choose the representation
@@ -153,20 +186,6 @@ per-taxon dispersion. EDEN-P is chosen only when lambda is above 0.30 and
 p is below 0.05. Otherwise plain EDEN is used. You can force either model
 with `model = "EDEN"` or `model = "EDEN-P"`.
 
-## Adjusting the batch size 
-
-Training uses mini-batches of 32 samples by default, which suits the small
-sample sizes typical of eDNA studies. Most users never need to change this.
-If you have a very large dataset or limited memory, set a different batch
-size on any of the input functions:
-
-```r
-res <- eden_from_phyloseq(ps, batch = 16)
-res <- eden_normalize(table_qza = "table.qza", batch = 16)
-```
-
-The batch size is capped at the number of samples automatically, so setting
-it larger than your dataset does no harm.
 
 ## Notes
 
