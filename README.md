@@ -1,4 +1,4 @@
-# eden
+# eden 
 
 **eDNA Depth-invariant Encoder Normalization**
 
@@ -13,7 +13,7 @@ composition while using all sequencing reads rather than discarding data.
 
 Metabarcoding produces count tables where samples are sequenced to very
 different depths. The standard fix, rarefaction, throws away reads to make
-depths equal — discarding real data. EDEN instead learns a normalized,
+depths equal â€” discarding real data. EDEN instead learns a normalized,
 depth-invariant representation of each sample using a variational
 autoencoder with a zero-inflated negative binomial likelihood, modelling
 the over-dispersion and excess zeros typical of eDNA data.
@@ -49,6 +49,34 @@ remotes::install_github("SkInjamamulIslam/eden")
 The first call to `eden_normalize()` builds a private Python environment
 automatically (one-time download). No further setup is required.
 
+## Windows users â€” important first-time setup
+
+EDEN installs a private Python environment automatically (via basilisk).
+On Windows, conda cannot install into a folder whose path contains spaces.
+If your Windows username has a space (for example `C:\Users\Jane Smith\`),
+the first run will fail with:
+
+> 'Destination Folder' contains spaces. This can cause problems with
+> several conda packages. Please remove the spaces from the destination folder.
+
+To avoid this, point the Python environment to a space-free location
+**before** loading the package, in a fresh R session:
+
+```r
+Sys.setenv(BASILISK_EXTERNAL_DIR = "C:/basilisk")
+library(eden)
+```
+
+To set this permanently so you never need to repeat it, add the line to
+your `.Rprofile`:
+
+```r
+cat('Sys.setenv(BASILISK_EXTERNAL_DIR = "C:/basilisk")\n',
+    file = "~/.Rprofile", append = TRUE)
+```
+
+Then restart R. macOS and Linux users are unaffected.
+
 ## Usage
 
 From QIIME2 artifacts:
@@ -79,7 +107,7 @@ res <- eden_from_table("counts.csv", tree = "tree.nwk", metadata = "meta.csv")
 res <- eden_from_matrix(count_matrix, tree = phylo_object)
 ```
 
-## Outputs — you choose the representation
+## Outputs â€” you choose the representation
 
 ```r
 # 1. Reconstructed-count phyloseq: drop-in replacement for rarefied data.
@@ -99,6 +127,18 @@ Add taxonomy to a result at any time:
 ```r
 res <- eden_add_taxonomy(res, taxonomy_qza = "taxonomy.qza")
 ```
+## Choosing an output for beta diversity
+
+EDEN returns two representations:
+
+- `res$phyloseq` (reconstructed counts): use for a familiar, drop-in
+  workflow with Bray-Curtis, UniFrac, etc. This behaves like a standard
+  normalized count table.
+- `res$latent` (depth-invariant embedding): use with Euclidean distance
+  for EDEN's depth-invariant representation. EDEN-P's phylogenetically
+  informed structure is expressed here, not in the reconstructed counts.
+
+These are not interchangeable; choose based on your analysis goal.
 
 ## Model selection
 
@@ -113,6 +153,7 @@ otherwise plain EDEN is used. Force a model with `model = "EDEN"` or
   (EDEN-P already used it); interpret accordingly.
 - Downstream taxonomic aggregation operates on EDEN's reconstructed
   (modelled) counts, not the raw observed reads.
+
 
 ## Citation
 
