@@ -1,41 +1,42 @@
-# eden 
+# eden
 
 **eDNA Depth-invariant Encoder Normalization**
 
-A deep generative normalization method for environmental DNA (eDNA)
-metabarcoding count data. EDEN replaces rarefaction with a variational
-autoencoder, learning a depth-invariant representation of community
-composition while using all sequencing reads rather than discarding data.
+EDEN is a deep generative normalization method for environmental DNA (eDNA)
+metabarcoding count data. It replaces rarefaction with a variational
+autoencoder that learns a depth-invariant representation of each community
+while using all sequencing reads, so no data is thrown away.
 
 ---
 
 ## What is EDEN?
 
-Metabarcoding produces count tables where samples are sequenced to very
-different depths. The standard fix, rarefaction, throws away reads to make
-depths equal — discarding real data. EDEN instead learns a normalized,
-depth-invariant representation of each sample using a variational
-autoencoder with a zero-inflated negative binomial likelihood, modelling
-the over-dispersion and excess zeros typical of eDNA data.
+Metabarcoding produces count tables in which samples are sequenced to very
+different depths. The usual fix, rarefaction, discards reads to make every
+sample the same depth, which throws away real data. EDEN takes a different
+approach. It learns a normalized, depth-invariant representation of each
+sample with a variational autoencoder that uses a zero-inflated negative
+binomial likelihood, a model built for the overdispersion and excess zeros
+that are typical of eDNA data.
 
-An optional phylogenetic extension, **EDEN-P**, shares dispersion
-information between evolutionarily related taxa, improving estimates for
-rare species. EDEN-P is applied only when a Pagel's lambda test detects
-significant phylogenetic signal, so the phylogenetic model is never forced
-on data that does not support it.
+EDEN has an optional phylogenetic extension called **EDEN-P**. It shares
+dispersion information between closely related taxa, which improves
+estimates for rare species. EDEN-P is switched on only when a Pagel's
+lambda test finds significant phylogenetic signal, so the phylogenetic
+model is never forced on data that does not support it.
 
 ## Why use it?
 
-- **Uses all your data.** No reads discarded to a common depth.
-- **Models eDNA properly.** Zero-inflation and over-dispersion built in.
-- **Provides uncertainty.** Per-sample posterior uncertainty, which
-  rarefaction, CLR, CSS and DESeq2 do not provide.
-- **Optional phylogenetics, gated by a signal test.** EDEN-P improves
-  rare-taxon dispersion estimation when phylogenetic signal is present.
-- **Drop-in for phyloseq.** Returns a normalized phyloseq object usable
-  with every downstream beta-diversity method.
-- **Self-contained.** The Python backend is installed automatically; no
-  manual conda or PyTorch setup.
+- **Uses all your data.** No reads are discarded to reach a common depth.
+- **Built for eDNA.** Zero-inflation and overdispersion are modelled directly.
+- **Reports uncertainty.** Every sample gets a posterior uncertainty, which
+  rarefaction, CLR, CSS, and DESeq2 do not provide.
+- **Phylogenetics only when justified.** EDEN-P is applied only when a
+  signal test supports it, and improves rare-taxon estimates when it is used.
+- **Works with phyloseq.** Returns a normalized phyloseq object that plugs
+  into every downstream beta-diversity method.
+- **Self-contained.** The Python backend installs itself. No manual conda
+  or PyTorch setup is needed.
 
 ## Installation
 
@@ -47,37 +48,40 @@ remotes::install_github("SkInjamamulIslam/eden")
 ```
 
 The first call to `eden_normalize()` builds a private Python environment
-automatically (one-time download). No further setup is required.
+automatically. This is a one-time download, and no further setup is required.
 
-## Windows users — important first-time setup
+## Windows users: important first-time setup
 
-EDEN installs a private Python environment automatically (via basilisk).
-On Windows, conda cannot install into a folder whose path contains spaces.
-If your Windows username has a space (for example `C:\Users\Jane Smith\`),
-the first run will fail with:
+On Windows, the automatic Python setup (via basilisk) cannot install into a
+folder whose path contains a space. If your Windows username has a space in
+it (for example `C:\Users\Sk Injamamul Islam\`), the first run will fail with an
+error like:
 
-> 'Destination Folder' contains spaces. This can cause problems with
-> several conda packages. Please remove the spaces from the destination folder.
+> 'Destination Folder' contains spaces. This can cause problems with several
+> conda packages. Please remove the spaces from the destination folder.
 
-To avoid this, point the Python environment to a space-free location
-**before** loading the package, in a fresh R session:
+To avoid this, point the Python environment to a folder with no spaces in
+its path **before** you load the package, in a fresh R session:
 
 ```r
 Sys.setenv(BASILISK_EXTERNAL_DIR = "C:/basilisk")
 library(eden)
 ```
 
-To set this permanently so you never need to repeat it, add the line to
-your `.Rprofile`:
+To make this permanent so you never repeat it, add the same line to your
+`.Rprofile`:
 
 ```r
 cat('Sys.setenv(BASILISK_EXTERNAL_DIR = "C:/basilisk")\n',
     file = "~/.Rprofile", append = TRUE)
 ```
 
-Then restart R. macOS and Linux users are unaffected.
+Then restart R. macOS and Linux users are not affected.
 
 ## Usage
+
+EDEN accepts several input formats. All of them return the same kind of
+result.
 
 From QIIME2 artifacts:
 
@@ -86,74 +90,90 @@ library(eden)
 
 res <- eden_normalize(
   table_qza    = "table.qza",
-  tree_qza     = "rooted-tree.qza",   # optional; enables EDEN-P
+  tree_qza     = "rooted-tree.qza",   # optional, enables EDEN-P
   taxonomy_qza = "taxonomy.qza",      # optional
   metadata     = "metadata.tsv"       # optional
 )
 
-res                 # summary: model used, Pagel lambda, outputs
+res   # prints a summary: model used, Pagel lambda, and the outputs
 ```
 
 From a phyloseq object:
 
 ```r
-res <- eden_from_phyloseq(ps, model = "auto")   # "auto" | "EDEN" | "EDEN-P"
+res <- eden_from_phyloseq(ps, model = "auto")   # "auto", "EDEN", or "EDEN-P"
 ```
 
-From a plain count table (CSV/TSV) or matrix:
+From a plain count table (CSV or TSV) or a matrix:
 
 ```r
 res <- eden_from_table("counts.csv", tree = "tree.nwk", metadata = "meta.csv")
 res <- eden_from_matrix(count_matrix, tree = phylo_object)
 ```
 
-## Outputs — you choose the representation
+## Outputs: you choose the representation
+
+Every run returns three things, and you pick the one that fits your analysis.
 
 ```r
-# 1. Reconstructed-count phyloseq: drop-in replacement for rarefied data.
-#    Works with every phyloseq / vegan beta-diversity method.
+# 1. Reconstructed-count phyloseq object.
+#    A drop-in replacement for a rarefied table. Works with every
+#    phyloseq and vegan beta-diversity method.
 phyloseq::distance(res$phyloseq, "bray")
 phyloseq::ordinate(res$phyloseq, "PCoA", "bray")
 
-# 2. Depth-invariant latent embedding (Euclidean distance).
+# 2. Depth-invariant latent embedding (use Euclidean distance).
 dist(res$latent, "euclidean")
 
 # 3. Per-sample posterior uncertainty.
 res$uncertainty
 ```
 
-Add taxonomy to a result at any time:
+You can add taxonomy to a result at any time:
 
 ```r
 res <- eden_add_taxonomy(res, taxonomy_qza = "taxonomy.qza")
 ```
-## Choosing an output for beta diversity
 
-EDEN returns two representations:
+### Which output should I use?
 
-- `res$phyloseq` (reconstructed counts): use for a familiar, drop-in
-  workflow with Bray-Curtis, UniFrac, etc. This behaves like a standard
-  normalized count table.
-- `res$latent` (depth-invariant embedding): use with Euclidean distance
-  for EDEN's depth-invariant representation. EDEN-P's phylogenetically
-  informed structure is expressed here, not in the reconstructed counts.
+The two main outputs are not interchangeable. Choose based on your goal:
 
-These are not interchangeable; choose based on your analysis goal.
+- **`res$phyloseq` (reconstructed counts)** behaves like a standard
+  normalized count table. Use it for a familiar workflow with Bray-Curtis,
+  UniFrac, and similar methods.
+- **`res$latent` (depth-invariant embedding)** carries EDEN's
+  depth-invariant representation, and this is where EDEN-P's phylogenetically
+  informed structure appears. Use it with Euclidean distance.
 
 ## Model selection
 
-`model = "auto"` (default) runs a Pagel's lambda test on per-taxon
-dispersion. EDEN-P is selected only when lambda > 0.30 and p < 0.05;
-otherwise plain EDEN is used. Force a model with `model = "EDEN"` or
-`model = "EDEN-P"`.
+With `model = "auto"` (the default), EDEN runs a Pagel's lambda test on
+per-taxon dispersion. EDEN-P is chosen only when lambda is above 0.30 and
+p is below 0.05. Otherwise plain EDEN is used. You can force either model
+with `model = "EDEN"` or `model = "EDEN-P"`.
+
+## Adjusting the batch size
+
+Training uses mini-batches of 32 samples by default, which suits the small
+sample sizes typical of eDNA studies. Most users never need to change this.
+If you have a very large dataset or limited memory, set a different batch
+size on any of the input functions:
+
+```r
+res <- eden_from_phyloseq(ps, batch = 16)
+res <- eden_normalize(table_qza = "table.qza", batch = 16)
+```
+
+The batch size is capped at the number of samples automatically, so setting
+it larger than your dataset does no harm.
 
 ## Notes
 
-- Weighted UniFrac on EDEN-P output applies the phylogeny a second time
-  (EDEN-P already used it); interpret accordingly.
-- Downstream taxonomic aggregation operates on EDEN's reconstructed
-  (modelled) counts, not the raw observed reads.
-
+- Weighted UniFrac on the EDEN-P output applies the phylogeny a second time,
+  since EDEN-P has already used it. Interpret those results with that in mind.
+- Downstream taxonomic aggregation works on EDEN's reconstructed (modelled)
+  counts, not on the raw observed reads.
 
 ## Citation
 
